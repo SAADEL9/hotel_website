@@ -1,0 +1,265 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-100 py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div class="p-8">
+                <h1 class="text-3xl font-bold text-gray-900 mb-8">Réserver une Chambre</h1>
+
+                {% if messages %}
+                <div class="mb-8">
+                    {% for message in messages %}
+                    <div class="rounded-md p-4 {% if message.tags == 'success' %}bg-green-50 text-green-800{% else %}bg-red-50 text-red-800{% endif %}">
+                        <div class="flex">
+                            <div class="flex-shrink-0">
+                                {% if message.tags == 'success' %}
+                                <i class="fas fa-check-circle"></i>
+                                {% else %}
+                                <i class="fas fa-exclamation-circle"></i>
+                                {% endif %}
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm font-medium">{{ message }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if room %}
+                <!-- Détails de la chambre sélectionnée -->
+                <div class="bg-gray-50 rounded-lg p-6 mb-8">
+                    <div class="flex items-start space-x-6">
+                        {% if room.image %}
+                        <img src="{{ room.image.url }}" alt="Chambre {{ room.room_number }}" class="w-48 h-32 object-cover rounded-lg">
+                        {% else %}
+                        <div class="w-48 h-32 bg-gray-200 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-bed text-4xl text-gray-400"></i>
+                        </div>
+                        {% endif %}
+                        <div class="flex-1">
+                            <h2 class="text-xl font-semibold text-gray-900">Chambre {{ room.room_number }}</h2>
+                            <p class="text-gray-600">{{ room.get_room_type_display }}</p>
+                            <div class="mt-2 space-y-1">
+                                <div class="flex items-center text-gray-600">
+                                    <i class="fas fa-bed w-6"></i>
+                                    <span>{{ room.number_of_beds }} lit{% if room.number_of_beds != 1 %}s{% endif %}</span>
+                                </div>
+                                <div class="flex items-center text-gray-600">
+                                    <i class="fas fa-building w-6"></i>
+                                    <span>Étage {{ room.floor }}</span>
+                                </div>
+                                {% if room.has_balcony %}
+                                <div class="flex items-center text-gray-600">
+                                    <i class="fas fa-door-open w-6"></i>
+                                    <span>Balcon</span>
+                                </div>
+                                {% endif %}
+                                {% if room.has_sea_view %}
+                                <div class="flex items-center text-gray-600">
+                                    <i class="fas fa-water w-6"></i>
+                                    <span>Vue sur la mer</span>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="mt-2 text-xl font-bold text-primary">
+                                {{ room.price }} € / nuit
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <form method="POST" class="space-y-6" id="reservationForm">
+                    {% csrf_token %}
+                    {% if room %}
+                    <input type="hidden" name="room" value="{{ room.id }}">
+                    {% endif %}
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Informations personnelles -->
+                        <div class="space-y-6">
+                            <h3 class="text-lg font-medium text-gray-900">Informations personnelles</h3>
+                            
+                            <div>
+                                <label for="full_name" class="block text-sm font-medium text-gray-700">Nom complet</label>
+                                <input type="text" name="full_name" id="full_name" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    pattern="[A-Za-zÀ-ÿ\s-]+" title="Veuillez entrer un nom valide (lettres, espaces et tirets uniquement)">
+                                <p class="mt-1 text-sm text-gray-500">Entrez votre nom complet tel qu'il apparaît sur votre pièce d'identité</p>
+                            </div>
+
+                            <div>
+                                <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
+                                <input type="email" name="email" id="email" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$">
+                                <p class="mt-1 text-sm text-gray-500">Nous vous enverrons la confirmation à cette adresse</p>
+                            </div>
+
+                            <div>
+                                <label for="phone" class="block text-sm font-medium text-gray-700">Téléphone</label>
+                                <input type="tel" name="phone" id="phone" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    pattern="[0-9]{10}" title="Veuillez entrer un numéro de téléphone valide (10 chiffres)">
+                                <p class="mt-1 text-sm text-gray-500">Format: 0612345678</p>
+                            </div>
+
+                            <div>
+                                <label for="guests" class="block text-sm font-medium text-gray-700">Nombre de personnes</label>
+                                <input type="number" name="guests" id="guests" min="1" max="4" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                            </div>
+                        </div>
+
+                        <!-- Dates de séjour -->
+                        <div class="space-y-6">
+                            <h3 class="text-lg font-medium text-gray-900">Dates de séjour</h3>
+                            
+                            <div>
+                                <label for="check_in" class="block text-sm font-medium text-gray-700">Date d'arrivée</label>
+                                <input type="date" name="check_in" id="check_in" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    min="{% now 'Y-m-d' %}">
+                                <p class="mt-1 text-sm text-gray-500">Arrivée possible à partir de 14h00</p>
+                            </div>
+
+                            <div>
+                                <label for="check_out" class="block text-sm font-medium text-gray-700">Date de départ</label>
+                                <input type="date" name="check_out" id="check_out" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    min="{% now 'Y-m-d' %}">
+                                <p class="mt-1 text-sm text-gray-500">Départ avant 12h00</p>
+                            </div>
+
+                            <div>
+                                <label for="special_requests" class="block text-sm font-medium text-gray-700">Demandes spéciales</label>
+                                <textarea name="special_requests" id="special_requests" rows="3"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    placeholder="Précisez vos demandes spéciales (optionnel)"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Récapitulatif de la réservation -->
+                    <div class="bg-gray-50 rounded-lg p-6 mt-8">
+                        <h3 class="text-lg font-medium text-gray-900 mb-4">Récapitulatif de la réservation</h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Prix par nuit</span>
+                                <span class="font-medium" id="pricePerNight">{{ room.price }} €</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Nombre de nuits</span>
+                                <span class="font-medium" id="numberOfNights">0</span>
+                            </div>
+                            <div class="border-t border-gray-200 pt-4">
+                                <div class="flex justify-between">
+                                    <span class="text-lg font-medium text-gray-900">Total</span>
+                                    <span class="text-lg font-bold text-primary" id="totalPrice">0 €</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center pt-6 border-t">
+                        <a href="{% url 'room_list' %}" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                            <i class="fas fa-arrow-left mr-2"></i>
+                            Retour aux chambres
+                        </a>
+                        <div class="flex space-x-4">
+                            <a href="{% url 'my_reservations' %}" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                                <i class="fas fa-calendar-alt mr-2"></i>
+                                Mes réservations
+                            </a>
+                            <button type="submit"
+                                class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                                <i class="fas fa-calendar-check mr-2"></i>
+                                Confirmer la réservation
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const checkInInput = document.getElementById('check_in');
+    const checkOutInput = document.getElementById('check_out');
+    const pricePerNight = document.getElementById('pricePerNight');
+    const numberOfNights = document.getElementById('numberOfNights');
+    const totalPrice = document.getElementById('totalPrice');
+    const phoneInput = document.getElementById('phone');
+    
+    // Définir la date minimale pour check-in comme aujourd'hui
+    const today = new Date().toISOString().split('T')[0];
+    checkInInput.min = today;
+    
+    // Formatage du numéro de téléphone
+    phoneInput.addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 10) value = value.slice(0, 10);
+        e.target.value = value;
+    });
+    
+    function updateDates() {
+        const checkIn = new Date(checkInInput.value);
+        const checkOut = new Date(checkOutInput.value);
+        
+        if (checkIn && checkOut && checkOut > checkIn) {
+            const nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
+            numberOfNights.textContent = nights;
+            const price = parseFloat(pricePerNight.textContent);
+            totalPrice.textContent = (price * nights).toFixed(2) + ' €';
+        } else {
+            numberOfNights.textContent = '0';
+            totalPrice.textContent = '0 €';
+        }
+    }
+    
+    // Mettre à jour la date minimale de check-out quand check-in change
+    checkInInput.addEventListener('change', function() {
+        checkOutInput.min = this.value;
+        if (checkOutInput.value && checkOutInput.value < this.value) {
+            checkOutInput.value = this.value;
+        }
+        updateDates();
+    });
+    
+    checkOutInput.addEventListener('change', updateDates);
+    
+    // Validation du formulaire
+    document.getElementById('reservationForm').addEventListener('submit', function(e) {
+        const checkIn = new Date(checkInInput.value);
+        const checkOut = new Date(checkOutInput.value);
+        const phone = phoneInput.value;
+        
+        let isValid = true;
+        let errorMessage = '';
+        
+        if (checkOut <= checkIn) {
+            errorMessage = 'La date de départ doit être postérieure à la date d\'arrivée.';
+            isValid = false;
+        }
+        
+        if (phone.length !== 10) {
+            errorMessage = 'Veuillez entrer un numéro de téléphone valide (10 chiffres).';
+            isValid = false;
+        }
+        
+        if (!isValid) {
+            e.preventDefault();
+            alert(errorMessage);
+        }
+    });
+});
+</script>
+{% endblock %}
+{% endblock %} 

@@ -1,0 +1,150 @@
+from urllib import request
+from django.http import HttpResponseRedirect
+from django.shortcuts import render, get_object_or_404, redirect
+from django.views import View
+from django.contrib.auth.decorators import login_required
+from django.utils.decorators import method_decorator
+from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import reverse_lazy
+from django.contrib.auth.mixins import UserPassesTestMixin
+from django.contrib.auth import login, logout, authenticate
+from .forms import RoomForm, ReservationForm, UserRegistrationForm
+from .models import Room, UserProfile, Reservation
+from django.contrib import messages
+
+
+class CustomLoginView(LoginView):
+    template_name = 'login.html'
+    redirect_authenticated_user = True
+    success_url = 'room_list'
+
+class LogoutView(View):
+    def get(self, request):
+        logout(request)
+        return redirect('login')
+
+class RegisterView(View):
+    def get(self, request):
+        form = UserRegistrationForm()
+        return render(request, 'register.html', {'form': form})
+
+    def post(self, request):
+        form = UserRegistrationForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect('login')
+        return render(request, 'register.html', {'form': form})
+
+
+class IsStaffMixin(UserPassesTestMixin):
+    def test_func(self):
+        return self.request.user.is_authenticated and self.request.user.is_staff
+        
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return redirect('login')
+        return redirect('room_list')
+
+
+class RoomList(View):
+    def get(self, request):
+        rooms = Room.objects.all()
+        return render(request, 'listRooms.html', {'rooms': rooms})
+
+def home(request):
+    return render(request,'home.html')
+    
+class RoomDetails(View):
+    def get(self, request, idprod):
+        room = get_object_or_404(Room, id=idprod)
+        form = ReservationForm()
+        return render(request, 'RoomDetails.html', {'room': room, 'form': form})
+
+    def post(self, request, idprod):
+        room = get_object_or_404(Room, id=idprod)
+        form = ReservationForm(request.POST)
+        if form.is_valid():
+            reservation = form.save(commit=False)
+            reservation.user = request.user
+            reservation.room = room
+            reservation.save()
+            room.is_available = False
+            room.save()
+            return redirect('reservation_success')
+        return render(request, 'RoomDetails.html', {'room': room, 'form': form})
+
+
+@method_decorator(login_required, name='dispatch')
+class RoomCreate(IsStaffMixin, View):
+    def get(self, request):
+        form = RoomForm()
+        return render(request, 'RoomCreate.html', {'form': form})
+
+    def post(self, request):
+        form = RoomForm(request.POST, request.FILES)
+        if form.is_valid():
+            form.save()
+            return redirect('room_list')
+        return render(request, 'RoomCreate.html', {'form': form})
+
+
+@method_decorator(login_required, name='dispatch')
+class RoomUpdate(IsStaffMixin, View):
+    def get(self, request, id):
+        room = get_object_or_404(Room, id=id)
+        form = RoomForm(instance=room)
+        return render(request, 'RoomCreate.html', {'form': form})
+
+    def post(self, request, id):
+        room = get_object_or_404(Room, id=id)
+        form = RoomForm(request.POST, request.FILES, instance=room)
+        if form.is_valid():
+            form.save()
+            return HttpResponseRedirect('/room/list')
+        return render(request, 'listRoom.html', {'form': form})
+
+
+@method_decorator(login_required, name='dispatch')
+class RoomDelete(IsStaffMixin, View):
+    def get(self, request, id):
+        room = get_object_or_404(Room, id=id)
+        room.delete()
+        return HttpResponseRedirect('')
+
+
+def reservation_success(request):
+    return render(request, 'success.html')
+
+class ReservationView(View):
+    def get(self, request):
+        room_id = request.GET.get('room_id')
+        room = None
+        if room_id:
+            room = get_object_or_404(Room, id=room_id)
+        return render(request, 'reservation.html', {'room': room})
+
+    def post(self, request):
+        form = ReservationForm(request.POST)
+        if form.is_valid():
+            reservation = form.save(commit=False)
+            if request.user.is_authenticated:
+                reservation.user = request.user
+            reservation.save()
+            messages.success(request, 'Votre réservation a été confirmée avec succès !')
+            return redirect('my_reservations')
+        return render(request, 'reservation.html', {'form': form})
+
+def reservation_detail(request, reservation_id):
+    reservation = get_object_or_404(Reservation, id=reservation_id)
+    # Calculer la durée du séjour
+    duration = (reservation.check_out - reservation.check_in).days
+    return render(request, 'reservation_detail.html', {
+        'reservation': reservation,
+        'duration': duration
+    })
+
+@method_decorator(login_required, name='dispatch')
+class MyReservationsView(View):
+    def get(self, request):
+        reservations = Reservation.objects.filter(user=request.user).order_by('-created_at')
+        return render(request, 'my_reservations.html', {'reservations': reservations})

@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-100 py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div class="p-8">
+                <h1 class="text-3xl font-bold text-gray-900 mb-8">Mes Réservations</h1>
+
+                {% if reservations %}
+                    <div class="space-y-6">
+                        {% for reservation in reservations %}
+                        <div class="bg-gray-50 rounded-lg p-6">
+                            <div class="flex flex-col md:flex-row justify-between">
+                                <div class="flex-1">
+                                    <h2 class="text-xl font-semibold text-gray-900">Chambre {{ reservation.room.room_number }}</h2>
+                                    <p class="text-gray-600">{{ reservation.room.get_room_type_display }}</p>
+                                    
+                                    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <h3 class="text-sm font-medium text-gray-500">Dates de séjour</h3>
+                                            <p class="mt-1">
+                                                <i class="fas fa-calendar-check mr-2"></i>
+                                                Du {{ reservation.check_in|date:"d/m/Y" }} au {{ reservation.check_out|date:"d/m/Y" }}
+                                            </p>
+                                        </div>
+                                        
+                                        <div>
+                                            <h3 class="text-sm font-medium text-gray-500">Informations personnelles</h3>
+                                            <p class="mt-1">
+                                                <i class="fas fa-user mr-2"></i>
+                                                {{ reservation.full_name }}
+                                            </p>
+                                            <p class="mt-1">
+                                                <i class="fas fa-envelope mr-2"></i>
+                                                {{ reservation.email }}
+                                            </p>
+                                            <p class="mt-1">
+                                                <i class="fas fa-phone mr-2"></i>
+                                                {{ reservation.phone }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {% if reservation.special_requests %}
+                                    <div class="mt-4">
+                                        <h3 class="text-sm font-medium text-gray-500">Demandes spéciales</h3>
+                                        <p class="mt-1 text-gray-600">{{ reservation.special_requests }}</p>
+                                    </div>
+                                    {% endif %}
+
+                                    <div class="mt-4">
+                                        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium 
+                                            {% if reservation.status == 'confirmed' %}bg-green-100 text-green-800
+                                            {% elif reservation.status == 'pending' %}bg-yellow-100 text-yellow-800
+                                            {% else %}bg-red-100 text-red-800{% endif %}">
+                                            {{ reservation.get_status_display }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {% if reservation.room.image %}
+                                <div class="mt-4 md:mt-0 md:ml-6">
+                                    <img src="{{ reservation.room.image.url }}" alt="Chambre {{ reservation.room.room_number }}" 
+                                         class="w-48 h-32 object-cover rounded-lg">
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-12">
+                        <i class="fas fa-calendar-times text-6xl text-gray-400 mb-4"></i>
+                        <h2 class="text-xl font-medium text-gray-900 mb-2">Aucune réservation</h2>
+                        <p class="text-gray-600 mb-6">Vous n'avez pas encore de réservation.</p>
+                        <a href="{% url 'room_list' %}" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                            <i class="fas fa-bed mr-2"></i>
+                            Voir les chambres disponibles
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 
